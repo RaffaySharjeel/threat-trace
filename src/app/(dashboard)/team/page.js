@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Users, UserPlus, Search, Pencil, Trash2, X,
   ShieldCheck, UserRound, Mail, CheckCircle2,
@@ -21,12 +21,35 @@ const emptyForm = {
 };
 
 export default function TeamPage() {
-  const [members, setMembers] = useState(initialMembers);
+  const [members, setMembers] = useState([]);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("All");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/team")
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && Array.isArray(data.members)) {
+          setMembers(
+            data.members.map((m) => ({
+              id: `USR-${String(m.UserID).padStart(3, "0")}`,
+              name: m.FullName,
+              email: m.Email,
+              role: m.RoleName || "Analyst",
+              status: m.IsActive ? "Active" : "Inactive",
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activeCount = members.filter((m) => m.status === "Active").length;
   const adminCount = members.filter((m) => m.role === "Admin").length;

@@ -25,7 +25,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError("");
 
@@ -35,12 +35,26 @@ export default function LoginPage() {
     }
 
     setSubmitting(true);
-
-    // UI flow transition until backend authentication is wired up
-    setTimeout(() => {
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: form.email.trim(),
+          password: form.password,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Invalid email or password.");
+        setSubmitting(false);
+        return;
+      }
+      window.location.href = "/dashboard";
+    } catch (err) {
+      setError(err.message || "Network error during sign in.");
       setSubmitting(false);
-      router.push("/dashboard");
-    }, 300);
+    }
   }
 
   return (

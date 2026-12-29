@@ -16,6 +16,8 @@ export function generateStaticParams() {
   ];
 }
 
+export const instant = false;
+
 export default async function IncidentDetailPage({ params }) {
   const { id } = await params;
 

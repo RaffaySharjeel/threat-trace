@@ -1,4 +1,7 @@
 
+'use client';
+
+import { useEffect, useState } from "react";
 import {
   ShieldAlert,
   Activity,
@@ -15,7 +18,7 @@ import {
 
 import RecentIncidents from "@/components/dashboard/RecentIncidents";
 
-const stats = [
+const defaultStats = [
   {
     title: "Total Threats",
     value: "1,284",
@@ -82,6 +85,22 @@ const activities = [
 ];
 
 export default function DashboardPage() {
+  const [stats, setStats] = useState(defaultStats);
+
+  useEffect(() => {
+    fetch('/api/dashboard')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data?.kpis) return;
+        setStats((prev) => [
+          { ...prev[0], value: String(data.kpis.activeIndicators ?? 0) },
+          { ...prev[1], value: String(data.kpis.openIncidents ?? 0) },
+          { ...prev[2], value: String(data.kpis.activeInvestigations ?? 0) },
+          { ...prev[3], value: String(data.kpis.monitoredAssets ?? 0) },
+        ]);
+      })
+      .catch(() => { });
+  }, []);
   return (
     <div className="space-y-8">
 
@@ -137,9 +156,8 @@ export default function DashboardPage() {
                 </h2>
 
                 <span
-                  className={`text-xs flex items-center gap-1 ${
-                    stat.positive ? "text-green-400" : "text-red-400"
-                  }`}
+                  className={`text-xs flex items-center gap-1 ${stat.positive ? "text-green-400" : "text-red-400"
+                    }`}
                 >
                   <ChangeIcon size={14} />
                   {stat.change}
@@ -156,12 +174,12 @@ export default function DashboardPage() {
 
       {/* Main Content */}
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-  <div className="xl:col-span-2">
-    <ThreatActivityChart />
-  </div>
+        <div className="xl:col-span-2">
+          <ThreatActivityChart />
+        </div>
 
-  <ThreatSeverityChart />
-</section>
+        <ThreatSeverityChart />
+      </section>
       {/* Recent Security Incidents */}
       <RecentIncidents />
 
@@ -203,7 +221,7 @@ export default function DashboardPage() {
             </div>
           ))}
         </div>
-        
+
       </section>
 
     </div>

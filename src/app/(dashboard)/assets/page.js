@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Search,
   Plus,
@@ -90,7 +90,8 @@ const emptyForm = {
 };
 
 export default function AssetsPage() {
-  const [assets, setAssets] = useState(initialAssets);
+  const [assets, setAssets] = useState([]);
+  const [error, setError] = useState(null);
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
@@ -99,6 +100,42 @@ export default function AssetsPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/assets")
+      .then((res) => res.json().then((d) => ({ ok: res.ok, d })))
+      .then(({ ok, d }) => {
+        if (!ok) throw new Error(d.error || "Failed to load assets.");
+        if (active && Array.isArray(d.assets)) {
+          setAssets(
+            d.assets.map((a) => ({
+              id: a.AssetCode || `AST-${String(a.AssetID).padStart(3, "0")}`,
+              name: a.AssetName,
+              type: a.AssetType || "Server",
+              ipAddress: a.IPAddress || "",
+              owner: a.OwnerName || "Unassigned",
+              status: a.Status || "Active",
+              risk: a.Criticality || "Medium",
+              date: a.CreatedAt
+                ? new Date(a.CreatedAt).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "2-digit",
+                    year: "numeric",
+                  })
+                : "",
+            }))
+          );
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Search and filters
   const filteredAssets = assets.filter((asset) => {
@@ -140,8 +177,9 @@ export default function AssetsPage() {
   };
 
   // Create or update asset
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setError(null);
 
     if (editingId) {
       setAssets((prev) =>
@@ -151,18 +189,41 @@ export default function AssetsPage() {
             : asset
         )
       );
-    } else {
-      const nextNumber =
-        Math.max(
-          0,
-          ...assets.map((asset) =>
-            Number(asset.id.split("-")[1])
-          )
-        ) + 1;
+      closeForm();
+      return;
+    }
 
+    const nextNumber =
+      Math.max(
+        0,
+        ...assets.map((asset) => Number(String(asset.id).split("-")[1]) || 0)
+      ) + 1;
+    const assetCode = `AST-${String(nextNumber).padStart(3, "0")}`;
+
+    try {
+      const response = await fetch("/api/assets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          assetCode,
+          assetName: form.name,
+          assetType: form.type,
+          ipAddress: form.ipAddress,
+          ownerName: form.owner,
+          criticality: form.risk,
+          status: form.status,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error || `Failed to save asset (HTTP ${response.status}).`);
+        return;
+      }
+
+      const created = data.asset;
       const newAsset = {
         ...form,
-        id: `AST-${String(nextNumber).padStart(3, "0")}`,
+        id: created?.AssetCode || assetCode,
         date: new Date().toLocaleDateString("en-US", {
           month: "short",
           day: "2-digit",
@@ -171,9 +232,10 @@ export default function AssetsPage() {
       };
 
       setAssets((prev) => [newAsset, ...prev]);
+      closeForm();
+    } catch (err) {
+      setError(err.message || "Network error while saving asset.");
     }
-
-    closeForm();
   };
 
   // Delete asset

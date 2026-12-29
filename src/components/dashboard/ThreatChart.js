@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -102,6 +103,42 @@ import {
 } from "recharts";
 
 export function ThreatSeverityChart() {
+  const [total, setTotal] = useState(0);
+  const [chartData, setChartData] = useState([
+    { name: "Critical", value: 0, color: "#EF4444" },
+    { name: "High", value: 0, color: "#F97316" },
+    { name: "Medium", value: 0, color: "#EAB308" },
+    { name: "Low", value: 0, color: "#22C55E" },
+  ]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/threats")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !Array.isArray(data?.threats)) return;
+        const rows = data.threats;
+        const count = rows.length;
+        setTotal(count);
+        if (count === 0) return;
+
+        const counts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+        for (const t of rows) {
+          if (counts[t.Severity] !== undefined) counts[t.Severity] += 1;
+        }
+        setChartData([
+          { name: "Critical", value: Math.round((counts.Critical / count) * 100), color: "#EF4444" },
+          { name: "High", value: Math.round((counts.High / count) * 100), color: "#F97316" },
+          { name: "Medium", value: Math.round((counts.Medium / count) * 100), color: "#EAB308" },
+          { name: "Low", value: Math.round((counts.Low / count) * 100), color: "#22C55E" },
+        ]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <div className="surface p-5">
       <h2 className="font-semibold">Threat Severity</h2>
@@ -113,7 +150,7 @@ export function ThreatSeverityChart() {
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
-              data={severityData}
+              data={chartData}
               dataKey="value"
               nameKey="name"
               innerRadius={65}
@@ -121,7 +158,7 @@ export function ThreatSeverityChart() {
               paddingAngle={4}
               stroke="none"
             >
-              {severityData.map((entry) => (
+              {chartData.map((entry) => (
                 <Cell key={entry.name} fill={entry.color} />
               ))}
             </Pie>
@@ -138,13 +175,13 @@ export function ThreatSeverityChart() {
         </ResponsiveContainer>
 
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-3xl font-bold">1,284</span>
+          <span className="text-3xl font-bold">{total}</span>
           <span className="text-xs text-slate-500">Total Threats</span>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 mt-2">
-        {severityData.map((item) => (
+        {chartData.map((item) => (
           <div key={item.name} className="flex items-center gap-2">
             <span
               className="w-2.5 h-2.5 rounded-full"

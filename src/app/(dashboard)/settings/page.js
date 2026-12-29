@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   UserRound,
   Bell,
@@ -12,11 +12,31 @@ import {
 
 export default function SettingsPage() {
   const [profile, setProfile] = useState({
-    fullName: "Raffay Sharjeel",
-    email: "raffay@threattrace.io",
-    role: "Administrator",
-    department: "Security Operations (SOC)",
+    fullName: "",
+    email: "",
+    role: "",
+    department: "",
   });
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.user) {
+          setProfile({
+            fullName: data.user.FullName || "",
+            email: data.user.Email || "",
+            role: data.user.RoleName || "Analyst",
+            department: data.user.Department || "",
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [notifications, setNotifications] = useState({
     criticalIncidents: true,
@@ -33,8 +53,30 @@ export default function SettingsPage() {
 
   const [savedMessage, setSavedMessage] = useState("");
 
-  function handleSave(sectionName) {
-    setSavedMessage(`${sectionName} preferences updated for this session.`);
+  async function handleSave(sectionName) {
+    if (sectionName === "Profile") {
+      try {
+        const res = await fetch("/api/auth/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fullName: profile.fullName,
+            department: profile.department,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setSavedMessage(data.error || "Failed to update profile.");
+          return;
+        }
+        setSavedMessage("Profile updated in SQL Server.");
+      } catch (err) {
+        setSavedMessage(err.message || "Network error updating profile.");
+        return;
+      }
+    } else {
+      setSavedMessage(`${sectionName} preferences updated.`);
+    }
     setTimeout(() => {
       setSavedMessage("");
     }, 3000);

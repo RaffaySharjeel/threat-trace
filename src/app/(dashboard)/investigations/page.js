@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Search,
   Plus,
@@ -60,15 +60,52 @@ const emptyForm = {
 };
 
 export default function InvestigationsPage() {
-  const [investigations, setInvestigations] = useState(
-    initialInvestigations
-  );
-
+  const [investigations, setInvestigations] = useState([]);
+  const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    let active = true;
+    async function loadInvestigations() {
+      try {
+        const res = await fetch("/api/investigations");
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load investigations.");
+        }
+        if (active && Array.isArray(data.investigations)) {
+          setInvestigations(
+            data.investigations.map((inv) => ({
+              id: inv.InvestigationCode || `INV-${String(inv.InvestigationID).padStart(3, "0")}`,
+              title: inv.Title || "Untitled Investigation",
+              incident: inv.IncidentCode || `INC-${inv.IncidentID}`,
+              analyst: inv.AssignedAnalyst || "Unassigned",
+              status: inv.Status || "In Progress",
+              summary: inv.Summary || "",
+              date: inv.StartedAt
+                ? new Date(inv.StartedAt).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "2-digit",
+                    year: "numeric",
+                  })
+                : "",
+            }))
+          );
+          setError(null);
+        }
+      } catch (err) {
+        if (active) setError(err.message);
+      }
+    }
+    loadInvestigations();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Search and filter
   const filteredInvestigations = investigations.filter((item) => {
@@ -106,8 +143,9 @@ export default function InvestigationsPage() {
   };
 
   // Create or update
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setError(null);
 
     if (editingId) {
       setInvestigations((prev) =>
@@ -117,18 +155,40 @@ export default function InvestigationsPage() {
             : item
         )
       );
-    } else {
-      const nextNumber =
-        Math.max(
-          0,
-          ...investigations.map((item) =>
-            Number(item.id.split("-")[1])
-          )
-        ) + 1;
+      closeForm();
+      return;
+    }
 
+    const nextNumber =
+      Math.max(
+        0,
+        ...investigations.map((item) => Number(String(item.id).split("-")[1]) || 0)
+      ) + 1;
+    const investigationCode = `INV-${String(nextNumber).padStart(3, "0")}`;
+
+    try {
+      const response = await fetch("/api/investigations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          investigationCode,
+          incidentCode: form.incident,
+          title: form.title,
+          status: form.status,
+          summary: form.summary,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error || `Failed to save investigation (HTTP ${response.status}).`);
+        return;
+      }
+
+      const created = data.investigation;
       const newInvestigation = {
         ...form,
-        id: `INV-${String(nextNumber).padStart(3, "0")}`,
+        id: created?.InvestigationCode || investigationCode,
         date: new Date().toLocaleDateString("en-US", {
           month: "short",
           day: "2-digit",
@@ -136,13 +196,11 @@ export default function InvestigationsPage() {
         }),
       };
 
-      setInvestigations((prev) => [
-        newInvestigation,
-        ...prev,
-      ]);
+      setInvestigations((prev) => [newInvestigation, ...prev]);
+      closeForm();
+    } catch (err) {
+      setError(err.message || "Network error while saving investigation.");
     }
-
-    closeForm();
   };
 
   // Delete

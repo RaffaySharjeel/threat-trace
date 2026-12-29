@@ -1,0 +1,30 @@
+Test Case ID,Module / Jira Area,Priority,Preconditions,Steps to Execute,Expected Result (UI + API + DB),Actual Result,Status
+TC-AUTH-01,Auth / Login,High,"App running; user exists in dbo.Users with IsActive = 1","1. Navigate to /login 2. Enter valid email & password 3. Submit","UI: Redirects to /dashboard | API: 200 OK | DB: LastLoginAt updated",,Not Run
+TC-AUTH-02,Auth / Login (Invalid),High,App running on /login,"1. Enter wrong password 2. Submit","UI: Invalid credentials error | API: 401 Unauthorized | DB: No session created",,Not Run
+TC-AUTH-03,Auth / Register,Medium,App running on /register,"1. Fill Full Name, Email, Password, Role 2. Submit","UI: Account created | API: 201 Created | DB: New row in dbo.Users",,Not Run
+TC-AUTH-04,RBAC / Role Access,High,Logged in as Reporter,"1. Access /team or Admin-only action","UI: Access denied | API: 403 Forbidden | DB: No unauthorized write",,Not Run
+TC-DASH-01,Dashboard / Metrics,High,ThreatTraceDB has rows in Threats/Incidents/Assets,"1. Navigate to /dashboard 2. Observe cards & charts","UI: Live counts rendered | API: GET /api/dashboard 200 OK | DB: Matches COUNT(*)",,Not Run
+TC-DASH-02,Dashboard / Empty DB,Medium,Target tables are empty,"1. Navigate to /dashboard","UI: Shows 0 counts gracefully | API: 200 OK | DB: No SQL errors",,Not Run
+TC-THR-01,Threats / Create,High,On /threats,"1. Click + Add Indicator 2. Fill Type, Value, Severity, Source 3. Submit","UI: Row added | API: POST /api/threats 201 | DB: Row in dbo.Threats",,Not Run
+TC-THR-02,Threats / Validation,Medium,On /threats modal open,"1. Leave Indicator Value blank 2. Submit","UI: Validation error | API: 400 Bad Request | DB: No row inserted",,Not Run
+TC-THR-03,Threats / Persistence,High,TC-THR-01 completed,"1. Reload /threats (F5)","UI: Row remains visible | API: GET /api/threats 200 OK | DB: Row in dbo.Threats",,Not Run
+TC-THR-04,Threats / Search & Filter,Low,Multiple threats exist,"1. Search keyword 2. Filter by Severity","UI: Table filters accurately | API: 200 OK | DB: Matches dbo.Threats",,Not Run
+TC-INC-01,Incidents / Create,High,On /incidents,"1. Click + Report Incident 2. Fill Title, Category, Severity, Description 3. Submit","UI: Incident added | API: POST /api/incidents 201 | DB: Row in dbo.Incidents",,Not Run
+TC-INC-02,Incidents / Duplicate Code,Medium,INC-999 exists,"1. POST /api/incidents with incidentCode INC-999","UI: Error banner shown | API: 409/500 JSON error | DB: Rejected by UNIQUE constraint",,Not Run
+TC-INC-03,Incidents / Link Assets & IoCs,Medium,Incident/Asset/Indicator exist,"1. Link Asset & Indicator 2. Open /incidents/[id]","UI: Linked items shown | API: 200/201 | DB: Rows in IncidentAssets & IncidentIndicators",,Not Run
+TC-INC-04,Incidents / Persistence,High,TC-INC-01 completed,"1. Reload /incidents","UI: Incident persists | API: GET /api/incidents 200 OK | DB: Row in dbo.Incidents",,Not Run
+TC-INV-01,Investigations / Create & Sync,High,INC-999 exists in dbo.Incidents,"1. Click + Create Investigation 2. Link INC-999 3. Submit","UI: Investigation added | API: POST /api/investigations 201 | DB: Row in dbo.Investigations & Incident Status='Investigating'",,Not Run
+TC-INV-02,Investigations / Missing Incident,Medium,On /investigations,"1. POST /api/investigations with non-existent incidentCode","UI: Error banner shown | API: 404 Not Found | DB: Transaction rolled back",,Not Run
+TC-INV-03,Investigations / Updates,Medium,Investigation exists,"1. Open /investigations/[id] 2. Add update note","UI: Note in timeline | API: 201 Created | DB: Row in dbo.InvestigationUpdates",,Not Run
+TC-AST-01,Assets / Create,High,On /assets,"1. Click + Add Asset 2. Fill fields 3. Submit","UI: Asset added | API: POST /api/assets 201 | DB: Row in dbo.Assets",,Not Run
+TC-AST-02,Assets / Validation,Medium,App running,"1. POST /api/assets with {}","UI: Error shown | API: 400 Bad Request | DB: No row inserted",,Not Run
+TC-AST-03,Assets / Persistence,High,TC-AST-01 completed,"1. Reload /assets","UI: Asset persists | API: GET /api/assets 200 OK | DB: Row in dbo.Assets",,Not Run
+TC-TEAM-01,Team / List Members,High,dbo.Users & dbo.Roles seeded,"1. Navigate to /team","UI: Members & roles shown | API: GET /api/team 200 OK | DB: Matches Users + Roles",,Not Run
+TC-TEAM-02,Team / Filter by Role,Low,Multiple roles exist,"1. Filter by Admin or Analyst","UI: List filters | API: 200 OK | DB: Matches dbo.Roles.RoleName",,Not Run
+TC-AUD-01,Audit Logs / Read-Only,High,dbo.AuditLogs exists,"1. Navigate to /audit-logs","UI: Read-only audit trail | API: GET /api/audit-logs 200 OK | DB: Matches dbo.AuditLogs",,Not Run
+TC-AUD-02,Notifications / Read,Medium,dbo.Notifications exists,"1. Check notifications feed","UI: Notifications shown | API: 200 OK | DB: Matches dbo.Notifications",,Not Run
+TC-SET-01,Settings / Page Load,Low,Logged in,"1. Navigate to /settings","UI: Page loads cleanly | API: 200 OK | DB: No errors",,Not Run
+TC-API-01,API / Health Check,High,SQL Server running,"1. GET /api/health","API: 200 OK {ok:true} | DB: SELECT 1 AS ok succeeds",,Not Run
+TC-API-02,API / All GET Routes,High,App running,"1. GET all 8 /api/* endpoints","API: All 8 return 200 OK | DB: No SQL schema errors",,Not Run
+TC-API-03,API / 400 Bad Request,Medium,App running,"1. POST /api/threats & /api/assets with {}","API: 400 Bad Request | DB: No rows inserted",,Not Run
+TC-API-04,API / 404 Not Found,Medium,App running,"1. POST /api/investigations with invalid incidentCode","API: 404 Not Found | DB: No rows inserted",,Not Run

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Activity,
@@ -91,7 +91,8 @@ const emptyForm = {
 };
 
 export default function IncidentsPage() {
-  const [incidents, setIncidents] = useState(initialIncidents);
+  const [incidents, setIncidents] = useState([]);
+  const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -99,6 +100,48 @@ export default function IncidentsPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    let active = true;
+    async function loadIncidents() {
+      try {
+        const res = await fetch("/api/incidents");
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load incidents from SQL Server.");
+        }
+        if (active && Array.isArray(data.incidents)) {
+          setIncidents(
+            data.incidents.map((inc) => ({
+              id: inc.IncidentCode || `INC-${String(inc.IncidentID).padStart(3, "0")}`,
+              title: inc.Title,
+              category: inc.Category || "General",
+              severity: inc.Severity || "Medium",
+              status: inc.Status || "Open",
+              assignee: inc.AssignedTo || "Unassigned",
+              description: inc.Description || "",
+              date: inc.ReportedAt
+                ? new Date(inc.ReportedAt).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "2-digit",
+                    year: "numeric",
+                  })
+                : "",
+            }))
+          );
+          setError(null);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message);
+        }
+      }
+    }
+    loadIncidents();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Search and filters
   const filteredIncidents = incidents.filter((incident) => {
@@ -141,8 +184,9 @@ export default function IncidentsPage() {
   };
 
   // Create or update incident
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setError(null);
 
     if (editingId) {
       setIncidents((prev) =>
@@ -152,18 +196,41 @@ export default function IncidentsPage() {
             : incident
         )
       );
-    } else {
-      const nextNumber =
-        Math.max(
-          0,
-          ...incidents.map((item) =>
-            Number(item.id.split("-")[1])
-          )
-        ) + 1;
+      closeForm();
+      return;
+    }
 
+    const nextNumber =
+      Math.max(
+        0,
+        ...incidents.map((item) => Number(String(item.id).split("-")[1]) || 0)
+      ) + 1;
+    const incidentCode = `INC-${String(nextNumber).padStart(3, "0")}`;
+
+    try {
+      const response = await fetch("/api/incidents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          incidentCode,
+          title: form.title,
+          category: form.category,
+          severity: form.severity,
+          status: form.status,
+          description: form.description,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error || `Failed to save incident (HTTP ${response.status}).`);
+        return;
+      }
+
+      const created = data.incident;
       const newIncident = {
         ...form,
-        id: `INC-${String(nextNumber).padStart(3, "0")}`,
+        id: created?.IncidentCode || incidentCode,
         date: new Date().toLocaleDateString("en-US", {
           month: "short",
           day: "2-digit",
@@ -172,9 +239,10 @@ export default function IncidentsPage() {
       };
 
       setIncidents((prev) => [newIncident, ...prev]);
+      closeForm();
+    } catch (err) {
+      setError(err.message || "Network error while saving incident.");
     }
-
-    closeForm();
   };
 
   // Delete incident

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Radar,
   AlertTriangle,
@@ -62,7 +62,8 @@ const severityStyles = {
 };
 
 export default function ThreatsPage() {
-  const [indicators, setIndicators] = useState(initialIndicators);
+  const [indicators, setIndicators] = useState([]);
+  const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [severityFilter, setSeverityFilter] = useState("All");
@@ -75,6 +76,41 @@ export default function ThreatsPage() {
     confidence: "80",
     source: "Manual Entry",
   });
+
+  useEffect(() => {
+    let active = true;
+    async function loadThreats() {
+      try {
+        const res = await fetch("/api/threats");
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load threats from SQL Server.");
+        }
+        if (active && Array.isArray(data.threats)) {
+          setIndicators(
+            data.threats.map((t) => ({
+              id: `THR-${String(t.ThreatID).padStart(3, "0")}`,
+              type: t.Category || "IP Address",
+              value: t.ThreatName,
+              severity: t.Severity || "Medium",
+              confidence: 80,
+              source: t.Description || "SQL Server",
+              status: "Active",
+            }))
+          );
+          setError(null);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message);
+        }
+      }
+    }
+    loadThreats();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filtered = indicators.filter((item) => {
     const matchesSearch =
@@ -90,29 +126,58 @@ export default function ThreatsPage() {
     return matchesSearch && matchesType && matchesSeverity;
   });
 
-  const addIndicator = (e) => {
+  const addIndicator = async (e) => {
     e.preventDefault();
 
     if (!form.value.trim()) return;
+    setError(null);
 
-    const newIndicator = {
-      ...form,
-      id: `IOC-${String(indicators.length + 1).padStart(3, "0")}`,
-      confidence: Number(form.confidence),
-      status: "Active",
-    };
+    try {
+      const response = await fetch("/api/threats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          threatName: form.value.trim(),
+          category: form.type,
+          severity: form.severity,
+          description: form.source,
+        }),
+      });
 
-    setIndicators((prev) => [newIndicator, ...prev]);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error || `Failed to save threat (HTTP ${response.status}).`);
+        return;
+      }
 
-    setForm({
-      type: "IP Address",
-      value: "",
-      severity: "Medium",
-      confidence: "80",
-      source: "Manual Entry",
-    });
+      const created = data.threat;
+      const newIndicator = {
+        ...form,
+        id: created?.ThreatID
+          ? `THR-${String(created.ThreatID).padStart(3, "0")}`
+          : `THR-${String(indicators.length + 1).padStart(3, "0")}`,
+        value: created?.ThreatName ?? form.value.trim(),
+        type: created?.Category ?? form.type,
+        severity: created?.Severity ?? form.severity,
+        source: created?.Description ?? form.source,
+        confidence: Number(form.confidence),
+        status: "Active",
+      };
 
-    setShowForm(false);
+      setIndicators((prev) => [newIndicator, ...prev]);
+
+      setForm({
+        type: "IP Address",
+        value: "",
+        severity: "Medium",
+        confidence: "80",
+        source: "Manual Entry",
+      });
+
+      setShowForm(false);
+    } catch (err) {
+      setError(err.message || "Network error while saving threat.");
+    }
   };
 
   const stats = [
@@ -148,6 +213,18 @@ export default function ThreatsPage() {
 
   return (
     <div className="space-y-8">
+      {error && (
+        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300 flex items-center justify-between">
+          <span>SQL Server Error: {error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="text-red-300 hover:text-red-100 ml-4"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
 
       {/* Page Heading */}
       <section className="flex flex-wrap justify-between items-end gap-4">

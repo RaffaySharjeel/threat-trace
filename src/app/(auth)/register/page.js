@@ -26,9 +26,10 @@ export default function RegisterPage() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError("");
 
@@ -43,12 +44,31 @@ export default function RegisterPage() {
     }
 
     setSubmitting(true);
-
-    // UI flow transition until backend registration is wired up
-    setTimeout(() => {
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: form.fullName.trim(),
+          email: form.email.trim(),
+          password: form.password,
+          roleName: form.role || "Analyst",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Registration failed.");
+        setSubmitting(false);
+        return;
+      }
+      setSuccess("Account created in SQL Server. Redirecting to login...");
+      setTimeout(() => {
+        router.push("/login");
+      }, 1000);
+    } catch (err) {
+      setError(err.message || "Network error during registration.");
       setSubmitting(false);
-      router.push("/login");
-    }, 300);
+    }
   }
 
   return (

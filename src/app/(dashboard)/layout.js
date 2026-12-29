@@ -1,8 +1,17 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { getSessionUser } from "@/lib/auth";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 
-export default function DashboardLayout({ children }) {
+export const instant = false;
+
+export default async function DashboardLayout({ children }) {
+  const user = await getSessionUser();
+  if (!user) {
+    redirect("/login");
+  }
+
   return (
     <div className="dashboard-shell">
       <Suspense fallback={<aside className="sidebar" />}>

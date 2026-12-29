@@ -76,6 +76,37 @@ export default function Header() {
 
   const unreadCount = notifications.length - readNotifications.length;
 
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.user) setUser(data.user);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  const fullName = user?.FullName || "Guest";
+  const firstName = fullName.split(" ")[0];
+  const roleLabel = user?.RoleName || "Unauthenticated";
+  const initials = fullName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("") || "TT";
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    setUser(null);
+    router.push("/login");
+  }
+
   const searchResults = pages.filter((page) => {
     const query = search.toLowerCase().trim();
 
@@ -350,11 +381,11 @@ export default function Header() {
             className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 hover:bg-slate-800/70 transition"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
-              RS
+              {initials}
             </div>
 
             <span className="hidden sm:block text-sm text-white">
-              Raffay
+              {firstName}
             </span>
 
             <ChevronDown
@@ -368,9 +399,9 @@ export default function Header() {
           {profileOpen && (
             <div className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-slate-700 bg-[#111827] shadow-2xl">
               <div className="border-b border-slate-700 p-4">
-                <p className="text-sm font-medium text-white">Raffay Sharjeel</p>
+                <p className="text-sm font-medium text-white">{fullName}</p>
                 <p className="mt-1 truncate text-xs text-slate-500">
-                  Administrator
+                  {roleLabel}
                 </p>
               </div>
 

@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -39,6 +40,29 @@ const navigation = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.user) setUser(data.user);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  const displayName = user?.FullName || "Not Signed In";
+  const displayRole = user?.RoleName ? `${user.RoleName} Account` : "Guest";
+  const initials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("") || "TT";
 
   return (
     <aside className="sidebar">
@@ -101,12 +125,12 @@ export default function Sidebar() {
       <div className="border-t border-slate-800 pt-5">
         <div className="flex items-center gap-3 px-2">
           <div className="w-9 h-9 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400 text-sm font-bold">
-            RS
+            {initials}
           </div>
 
           <div>
-            <p className="text-sm font-medium">Security Analyst</p>
-            <p className="text-xs text-slate-500">Analyst Account</p>
+            <p className="text-sm font-medium">{displayName}</p>
+            <p className="text-xs text-slate-500">{displayRole}</p>
           </div>
         </div>
       </div>
