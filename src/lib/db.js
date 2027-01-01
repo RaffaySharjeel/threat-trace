@@ -3,12 +3,15 @@ import sql from 'mssql';
 const config = {
   server: process.env.DB_SERVER || 'localhost',
   port: parseInt(process.env.DB_PORT || '1433', 10),
-  database: process.env.DB_NAME || 'ThreatTraceDB',
+  database: process.env.DB_NAME || process.env.DB_DATABASE || 'ThreatTraceDB',
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
+  connectionTimeout: 15000,
+  requestTimeout: 15000,
   options: {
     encrypt: process.env.DB_ENCRYPT !== 'false',
-    trustServerCertificate: process.env.DB_TRUST_CERT !== 'false',
+    trustServerCertificate:
+      (process.env.DB_TRUST_CERT ?? process.env.DB_TRUST_SERVER_CERT) !== 'false',
   },
   pool: {
     max: 10,
@@ -25,7 +28,7 @@ let poolPromise = null;
 export async function getPool() {
   if (!process.env.DB_SERVER || !process.env.DB_USER || !process.env.DB_PASSWORD) {
     throw new Error(
-      'SQL Server environment variables (DB_SERVER, DB_USER, DB_PASSWORD) are not configured in .env.local.'
+      'SQL Server environment variables (DB_SERVER, DB_USER, DB_PASSWORD) are missing in environment variables (.env.local locally or Project Settings on Vercel).'
     );
   }
   if (!poolPromise) {
